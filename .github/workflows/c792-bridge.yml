@@ -1,6 +1,7 @@
 name: Build C792 bridge ARM64
 on:
   push:
+    branches: ["**"]
     paths:
       - ".github/workflows/c792-bridge.yml"
       - "contrib/c792/**"

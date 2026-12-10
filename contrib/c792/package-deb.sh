@@ -17,6 +17,7 @@ mkdir -p "$output_dir"
 output_dir=$(CDPATH= cd -- "$output_dir" && pwd)
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
+chmod 755 "$staging"
 
 install -d "$staging/DEBIAN" "$staging/usr/lib/$package"
 cc -std=c11 -O2 -Wall -Wextra -Werror "$source_dir/c792-nv12-bridge.c" \
