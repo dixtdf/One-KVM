@@ -27,6 +27,7 @@ jobs:
           persist-credentials: false
       - name: Build and verify the package
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
           version="1.0~git$SOURCE_DATE_EPOCH.$(git rev-parse --short HEAD)"

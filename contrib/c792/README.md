@@ -18,7 +18,7 @@ sudo systemctl enable --now one-kvm-c792-continuity.service
 
 3. 把 One-KVM 视频源选为 `/dev/video42`（`C792-NV12`），并将输入像素格式设为 NV12。若 One-KVM 的服务用户读取设备时报权限错误，检查该用户是否属于 `video` 组。
 
-桥接服务会在 One-KVM 前启动。采集端没有 EDID 时，服务加载包内首选 1080p50 的 EDID。可将本机验证过的 EDID 放在 `/etc/one-kvm/c792-edid.hex`，服务启动时优先使用该文件。如果 v4l2loopback 已由另一项服务加载，且没有名为 `C792-NV12` 的 `/dev/video42`，请检查现有模块参数。此设备需要 `video_nr=42 exclusive_caps=1 card_label=C792-NV12`。
+桥接服务会在 One-KVM 前启动。采集端没有 EDID 时，服务加载包内的默认 EDID，首选模式为 720p60，另声明支持 1080p50。可将本机验证过的 EDID 放在 `/etc/one-kvm/c792-edid.hex`，服务启动时优先使用该文件。如果 v4l2loopback 已由另一项服务加载，且没有名为 `C792-NV12` 的 `/dev/video42`，请检查现有模块参数。此设备需要 `video_nr=42 exclusive_caps=1 card_label=C792-NV12`。
 
 重装前若要保留原来的 RustDesk 身份、One-KVM 设置或自定义 EDID，请私下备份本机配置与数据库。Unraid 端另行保存匹配本卡的 GOP ROM、VM XML、OpenCore EFI 与 OVMF NVRAM。
 

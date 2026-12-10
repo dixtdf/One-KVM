@@ -42,7 +42,7 @@ if [ -f "$override" ]; then
     edid=$override
 else
     expected=
-    edid=/usr/share/one-kvm-c792-bridge/1080p50.hex
+    edid=/usr/share/one-kvm-c792-bridge/default-edid.hex
 fi
 current=$(v4l2-ctl -d "$capture" --get-edid=pad=0 2>/dev/null || true)
 current=$(printf '%s' "$current" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
