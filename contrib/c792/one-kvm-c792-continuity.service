@@ -1,0 +1,16 @@
+[Unit]
+Description=C792 HDMI capture with continuous NV12 output for One-KVM
+Before=one-kvm.service
+Conflicts=one-kvm-c792-bridge.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/one-kvm-c792-bridge/start
+ExecStartPost=/usr/lib/one-kvm-c792-bridge/start --wait-ready
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target one-kvm.service

@@ -2,23 +2,36 @@
 
 C792 桥接程序向 `/dev/video42` 持续写入 1920×1080、30 fps NV12。HDMI 断开、分辨率切换或没有新的有效帧时显示 `NO SIGNAL`，桥接程序只重开物理采集端。检测到新模式并取得有效帧后自动切回，较小的逐行输入按原宽高比缩放并补黑边。刷新率、输出尺寸和像素格式保持固定，WebRTC 与 RustDesk 共用的视频源无需重建。
 
-这个可选组件适用于已有 C792、`unicam-image`、`/dev/video42` 与 `one-kvm-c792-bridge.service` 的 Raspberry Pi 安装。支持 C792 能采集且输入为 UYVY 的偶数尺寸逐行模式，最大 1920×1080。设备尚未枚举时仍由现有 systemd 服务重试启动。
+安装包适用于 64 位 Raspberry Pi OS（Debian 12 或 13）和通过 CSI 接入的 C792／TC358743。桥接支持设备能采集的偶数尺寸 UYVY 逐行模式，最大 1920×1080。
 
-## 构建和安装
+## 重装后安装
 
-在 Raspberry Pi 上使用 C 编译器、Linux V4L2 头文件和 libyuv 开发包。安装之前保存已有桥接服务的配置。如果同名安装文件已存在，先单独备份。
+1. 在 Raspberry Pi 的 `/boot/firmware/config.txt` 中启用 TC358743 CSI overlay。本次验证的布线使用 `dtoverlay=tc358743,media-controller=0`。重启后用 `v4l2-ctl --list-devices` 确认出现 `unicam-image`。为当前内核安装相应的 Raspberry Pi 内核头文件，并确认 `modinfo v4l2loopback` 能找到模块。缺少模块时可用 `v4l2loopback-dkms` 构建。
+2. 安装自定义 One-KVM 主程序，再从 [C792 Release](https://github.com/dixtdf/One-KVM/releases/tag/c792-bridge-v1.0) 下载桥接 DEB 和 `SHA256SUMS`，在下载目录执行以下命令。
 
 ```sh
-cd contrib/c792
-cc -std=c11 -O2 -Wall -Wextra -Werror c792-nv12-bridge.c -o c792-continuous-nv12 -lyuv
-sudo install -m 755 c792-continuous-nv12 /usr/local/libexec/c792-continuous-nv12
-sudo install -m 755 launch.sh /usr/local/sbin/one-kvm-c792-continuous-launch
-sudo install -D -m 644 90-continuous-output.conf \
-  /etc/systemd/system/one-kvm-c792-bridge.service.d/90-continuous-output.conf
+sha256sum --check --ignore-missing SHA256SUMS
+sudo apt install ./one-kvm-c792-bridge_1.0_arm64.deb
 sudo systemctl daemon-reload
-sudo systemctl restart one-kvm-c792-bridge
+sudo systemctl enable --now one-kvm-c792-continuity.service
 ```
 
-首次切换桥接程序会重新打开 loopback。之后在同一会话中测试断线和恢复，核对远程客户端未重新协商、画面依次为 HDMI、占位、HDMI，以及桥接 MainPID 未变化。查看状态切换可用 `journalctl -u one-kvm-c792-bridge -f`。
+3. 把 One-KVM 视频源选为 `/dev/video42`（`C792-NV12`），并将输入像素格式设为 NV12。若 One-KVM 的服务用户读取设备时报权限错误，检查该用户是否属于 `video` 组。
 
-回滚时移出 `90-continuous-output.conf`，再执行 `daemon-reload` 和重启桥接服务。原来的桥接二进制、启动器、One-KVM 主服务和 EDID 配置仍可用。
+桥接服务会在 One-KVM 前启动。采集端没有 EDID 时，服务加载包内首选 1080p50 的 EDID。可将本机验证过的 EDID 放在 `/etc/one-kvm/c792-edid.hex`，服务启动时优先使用该文件。如果 v4l2loopback 已由另一项服务加载，且没有名为 `C792-NV12` 的 `/dev/video42`，请检查现有模块参数。此设备需要 `video_nr=42 exclusive_caps=1 card_label=C792-NV12`。
+
+重装前若要保留原来的 RustDesk 身份、One-KVM 设置或自定义 EDID，请私下备份本机配置与数据库。Unraid 端另行保存匹配本卡的 GOP ROM、VM XML、OpenCore EFI 与 OVMF NVRAM。
+
+## 从手工部署迁移
+
+在维护窗口备份旧的 `one-kvm-c792-bridge.service`、`one-kvm-c792-init.service`、One-KVM 对应的 systemd drop-in 和 EDID。执行 `systemctl cat one-kvm`，把用于拉起旧桥接和旧 EDID 初始化服务的 drop-in 移出 `/etc/systemd/system/one-kvm.service.d`，再停用两个旧服务。安装并启用上面的新服务后重启 One-KVM，使它重新打开 loopback。回滚时停用新服务，恢复备份的 drop-in 与原服务，再重启 One-KVM。
+
+## 构建与验证
+
+[ARM64 构建](https://github.com/dixtdf/One-KVM/actions/workflows/c792-bridge.yml) 在 Debian 12 ARM64 上编译和打包。目录内的构建脚本也能在安装了 `build-essential dpkg-dev libyuv-dev` 的 ARM64 Debian 上运行。
+
+```sh
+sh contrib/c792/package-deb.sh 1.0 out
+```
+
+用 `journalctl -u one-kvm-c792-continuity -f` 观察状态。验收时用同一 WebRTC 或 RustDesk 会话观察 HDMI 断开和接回，核对画面依次为 HDMI、`NO SIGNAL`、HDMI，客户端无需重新连接，桥接 MainPID 保持不变。已经用手工部署的同一桥接程序实测 WebRTC 穿过 macOS 冷启动和显示接管。RustDesk 共用编码源，其客户端需要单独验收。

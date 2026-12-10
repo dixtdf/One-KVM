@@ -72,4 +72,6 @@ Settings; this needs no binary change and produces correct colours on this Pi.
 ## C792 HDMI continuity
 
 Use the [optional C792 bridge](contrib/c792/README.md) to keep video frames
-flowing during HDMI signal loss and automatically resume capture.
+flowing during HDMI signal loss and automatically resume capture. The
+[ARM64 Debian package](https://github.com/dixtdf/One-KVM/releases/tag/c792-bridge-v1.0)
+installs the standalone bridge service alongside the One-KVM package.

@@ -1,0 +1,60 @@
+#!/bin/sh
+set -eu
+
+output=/dev/video42
+output_name=/sys/devices/virtual/video4linux/video42/name
+
+if [ "${1:-}" = --wait-ready ]; then
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        if v4l2-ctl -d "$output" --get-fmt-video 2>/dev/null | grep -q "'NV12'"; then
+            exit 0
+        fi
+        sleep 0.2
+    done
+    # Allow One-KVM HID to start even if the bridge is not ready yet.
+    printf 'C792 loopback is not ready; One-KVM may start without video\n' >&2
+    exit 0
+fi
+
+capture=
+for entry in /sys/class/video4linux/video*; do
+    [ -r "$entry/name" ] || continue
+    [ "$(cat "$entry/name")" = unicam-image ] || continue
+    capture="/dev/${entry##*/}"
+    break
+done
+if [ -z "$capture" ] || [ ! -c "$capture" ]; then
+    printf 'C792 unicam-image is missing; check the TC358743 overlay and CSI connection\n' >&2
+    exit 1
+fi
+
+if [ ! -c "$output" ]; then
+    modprobe v4l2loopback video_nr=42 exclusive_caps=1 card_label=C792-NV12
+fi
+if [ ! -c "$output" ] || [ "$(cat "$output_name" 2>/dev/null || true)" != C792-NV12 ]; then
+    printf '%s is unavailable or not the C792-NV12 loopback; check existing module options\n' "$output" >&2
+    exit 1
+fi
+
+override=/etc/one-kvm/c792-edid.hex
+if [ -f "$override" ]; then
+    expected=$(tr -d '[:space:]' < "$override" | tr '[:lower:]' '[:upper:]')
+    edid=$override
+else
+    expected=
+    edid=/usr/share/one-kvm-c792-bridge/1080p50.hex
+fi
+current=$(v4l2-ctl -d "$capture" --get-edid=pad=0 2>/dev/null || true)
+current=$(printf '%s' "$current" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+case "$current" in
+    00FFFFFFFFFFFF00*)
+        if [ -n "$expected" ] && [ "$current" != "$expected" ]; then
+            v4l2-ctl -d "$capture" --set-edid="pad=0,file=$edid"
+        fi
+        ;;
+    *)
+        v4l2-ctl -d "$capture" --set-edid="pad=0,file=$edid"
+        ;;
+esac
+
+exec /usr/lib/one-kvm-c792-bridge/bridge "$capture" "$output"
