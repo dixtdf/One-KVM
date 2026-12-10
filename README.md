@@ -68,3 +68,8 @@ statistics and the 2026-11-20 deployment record.
 
 If the fix has to be bypassed in the field, select the Software encoder in
 Settings; this needs no binary change and produces correct colours on this Pi.
+
+## C792 HDMI continuity
+
+Use the [optional C792 bridge](contrib/c792/README.md) to keep video frames
+flowing during HDMI signal loss and automatically resume capture.
