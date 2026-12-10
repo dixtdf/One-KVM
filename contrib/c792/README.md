@@ -7,13 +7,14 @@ C792 桥接程序向 `/dev/video42` 持续写入 1920×1080、30 fps NV12。HDMI
 ## 重装后安装
 
 1. 在 Raspberry Pi 的 `/boot/firmware/config.txt` 中启用 TC358743 CSI overlay。本次验证的布线使用 `dtoverlay=tc358743,media-controller=0`。重启后用 `v4l2-ctl --list-devices` 确认出现 `unicam-image`。为当前内核安装相应的 Raspberry Pi 内核头文件，并确认 `modinfo v4l2loopback` 能找到模块。缺少模块时可用 `v4l2loopback-dkms` 构建。
-2. 安装自定义 One-KVM 主程序，再从 [C792 Release](https://github.com/dixtdf/One-KVM/releases/tag/c792-bridge-v1.0) 下载桥接 DEB 和 `SHA256SUMS`，在下载目录执行以下命令。
+2. 从 [C792 Release](https://github.com/dixtdf/One-KVM/releases/tag/c792-bridge-v1.0) 下载 One-KVM 主程序 DEB、C792 桥接 DEB 和 `SHA256SUMS`。主程序是此前通过实机验证的 `0.2.8+custom.3.platform.4`。该自定义版本的 Web UI 只应放在受信任的局域网。校验两个安装包后，先安装桥接并让 `/dev/video42` 就绪，再安装主程序。
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 sudo apt install ./one-kvm-c792-bridge_1.0_arm64.deb
 sudo systemctl daemon-reload
 sudo systemctl enable --now one-kvm-c792-continuity.service
+sudo apt install './one-kvm_0.2.8+custom.3.platform.4_arm64.deb'
 ```
 
 3. 把 One-KVM 视频源选为 `/dev/video42`（`C792-NV12`），并将输入像素格式设为 NV12。若 One-KVM 的服务用户读取设备时报权限错误，检查该用户是否属于 `video` 组。

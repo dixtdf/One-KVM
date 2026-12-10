@@ -56,6 +56,16 @@ jobs:
       actions: read
       contents: write
     steps:
+      - name: Recover the matching One-KVM main package for the first reinstall release
+        if: github.ref_name == 'c792-bridge-v1.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download 44924415304 --name one-kvm-custom-arm64 --dir one-kvm
+          cd one-kvm
+          sha256sum --check SHA256SUMS
+          printf '%s\n' 'ef218bb4b9b91432f1d3eefedf54726a8c3391404d2e667c5e0f519f37da95a6  one-kvm_0.2.8+custom.3.platform.4_arm64.deb' | sha256sum --check
       - name: Publish verified release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,6 +74,11 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --name one-kvm-c792-bridge-arm64 --dir out
           cd out
           sha256sum --check SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" ./*.deb ./c792-source.tar.gz ./SHA256SUMS \
+          if [ "$GITHUB_REF_NAME" = c792-bridge-v1.0 ]; then
+            cp ../one-kvm/one-kvm_0.2.8+custom.3.platform.4_arm64.deb .
+            tar -C ../one-kvm --exclude='*.deb' -czf one-kvm-corresponding-source.tar.gz .
+            sha256sum ./*.deb ./*.tar.gz > SHA256SUMS
+          fi
+          gh release create "$GITHUB_REF_NAME" ./*.deb ./*.tar.gz ./SHA256SUMS \
             --verify-tag --latest=false --title "C792 bridge ${GITHUB_REF_NAME#c792-bridge-v}" \
-            --notes "ARM64 Debian package for the optional One-KVM C792 bridge. See contrib/c792/README.md at this tag for setup and hardware verification."
+            --notes "ARM64 Debian packages and corresponding source. See contrib/c792/README.md at this tag for Raspberry Pi setup and hardware verification."
