@@ -23,6 +23,20 @@ sudo apt install './one-kvm_0.2.8+custom.3.platform.4_arm64.deb'
 
 重装前若要保留原来的 RustDesk 身份、One-KVM 设置或自定义 EDID，请私下备份本机配置与数据库。Unraid 端另行保存匹配本卡的 GOP ROM、VM XML、OpenCore EFI 与 OVMF NVRAM。
 
+## 从空白 SD 卡重建 Pi 4
+
+1. 用 Raspberry Pi Imager 写入 64 位 Raspberry Pi OS Lite，在 Imager 中设置本次部署使用的账户、网络和 SSH。旧镜像的首次启动脚本绑定了当时的设备配置。
+2. 如果使用 Pi 4 的 Type-C 口向被控主机提供 USB 键鼠，在 SD 卡启动分区的 `config.txt` 中，在适用于 Pi 4 的配置段加入以下设置。系统启动后，该文件位于 `/boot/firmware/config.txt`。
+
+   ```ini
+   dtoverlay=tc358743,media-controller=0
+   dtoverlay=dwc2,dr_mode=peripheral
+   ```
+
+3. 启动 Pi，按上面的顺序安装 C792 桥接包和 One-KVM 主程序。待 One-KVM 启用 OTG 后，用 `ls /sys/class/udc` 检查 USB 设备控制器，再在被控主机上确认键盘和鼠标均已枚举，并实际测试输入。用 `v4l2-ctl -d /dev/video42 --get-fmt-video` 核对桥接输出格式。
+
+已验证的 `one-kvm_0.2.8+custom.3.platform.4_arm64.deb` 来自 [构建 44924415304](https://github.com/dixtdf/One-KVM/actions/runs/44924415304)，SHA-256 为 `ef218bb4b9b91432f1d3eefedf54726a8c3391404d2e667c5e0f519f37da95a6`。安装包及对应源码可从 [C792 Release](https://github.com/dixtdf/One-KVM/releases/tag/c792-bridge-v1.0) 获取。
+
 ## 从手工部署迁移
 
 在维护窗口备份旧的 `one-kvm-c792-bridge.service`、`one-kvm-c792-init.service`、One-KVM 对应的 systemd drop-in 和 EDID。执行 `systemctl cat one-kvm`，把用于拉起旧桥接和旧 EDID 初始化服务的 drop-in 移出 `/etc/systemd/system/one-kvm.service.d`，再停用两个旧服务。安装并启用上面的新服务后重启 One-KVM，使它重新打开 loopback。回滚时停用新服务，恢复备份的 drop-in 与原服务，再重启 One-KVM。
